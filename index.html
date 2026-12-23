@@ -20,7 +20,7 @@ canvas{display:block;width:100%;height:100%}
 #touch button.on{background:rgba(242,194,48,.7)}
 @media (pointer:coarse){#touch{display:flex}}
 </style>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -316,18 +316,18 @@ const hideButtons=()=>{for(const i of['bHost','code','bJoin'])$(i).hidden=true};
 function hostGame(){
  if(net)return;
  if(!window.Peer)return msg('Jeu en ligne indisponible : vérifie la connexion internet.');
- const code=Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join('');
+ const code=Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[crypto.getRandomValues(new Uint8Array(1))[0]%31]).join('');
  const peer=new Peer('magbana-'+code);
  net={role:'host',peer,conns:new Map()};msg('Création de la partie...');
  peer.on('open',()=>{net.code=code;hideButtons();msg('Donne ce code aux autres joueurs. Entrée pour partir quand tout le monde est là.')});
  peer.on('error',e=>{if(net&&net.code&&e.type!=='unavailable-id')return msg('Souci réseau ('+e.type+').');msg('Erreur réseau ('+e.type+'). Réessaie.');peer.destroy();net=null});
  peer.on('connection',c=>{
   c.on('open',()=>{
-   if(phase!=='lobby'||players.length>=6){c.send({t:'full'});setTimeout(()=>c.close(),300);return}
+   if(phase!=='lobby'||players.length>=6||net.conns.has(c.peer)){c.send({t:'full'});setTimeout(()=>c.close(),300);return}
    const id='r:'+c.peer;net.conns.set(c.peer,c);remote[id]={};players.push(mkPlayer(id,freeColor()));beep(660,.08);beep(880,.08);
   });
   c.on('data',d=>{const x=d&&d.i;if(d&&d.t==='in'&&x&&net.conns.has(c.peer))remote['r:'+c.peer]={l:!!x.l,r:!!x.r,u:!!x.u,d:!!x.d,ju:x.ju|0,da:x.da|0}});
-  c.on('close',()=>{const id='r:'+c.peer;net.conns.delete(c.peer);delete remote[id];delete remoteLast[id];players=players.filter(p=>p.slot!==id)});
+  c.on('close',()=>{if(net.conns.get(c.peer)!==c)return;const id='r:'+c.peer;net.conns.delete(c.peer);delete remote[id];delete remoteLast[id];players=players.filter(p=>p.slot!==id)});
  });
 }
 function broadcast(){
